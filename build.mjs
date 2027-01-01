@@ -46,9 +46,9 @@ for await (const [source, name] of sources()) {
 }
 const docs = [...found.values()].sort((a, b) => compareTitles(a.title, b.title) || compareTitles(a.path, b.path));
 
-const { VERCEL_GIT_REPO_OWNER: owner, VERCEL_GIT_REPO_SLUG: repo } = process.env;
+const repo = process.env.GITHUB_REPOSITORY;
 await writeFile(join(OUT, 'index.json'), JSON.stringify({
-  upload: repo ? `https://github.com/${owner}/${repo}/upload/main/docs` : null,
+  upload: repo ? `https://github.com/${repo}/upload/main/docs` : null,
   docs,
 }));
 
