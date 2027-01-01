@@ -1,86 +1,47 @@
-import { GROUPS, groupOf, search } from './hangul.js';
+import { search } from './hangul.js';
+import { escapeHtml, fileUrl, isImage, listHtml, railHtml, rowHtml, viewable } from './list.js';
 
 const $ = (id) => document.getElementById(id);
-const list = $('list'), bar = $('bar'), input = $('q'), rail = $('rail'), status = $('status'), results = $('results');
+const list = $('list'), bar = $('bar'), input = $('q'), rail = $('rail'), results = $('results');
+const SITE = document.title;
 
-const el = (tag, props = {}, ...children) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-};
-
-const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/');
-const IMAGES = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-const viewable = (doc) => doc.ext === 'pdf' || IMAGES.includes(doc.ext);
-const fileUrl = (doc) => `docs/${encodePath(doc.path)}`;
-
-let docs = [];
-let rows = [];     // in display order
-let active = -1;   // row picked with the keyboard
+let docs = JSON.parse($('data').textContent);
+let rows = [];      // in display order
+let active = -1;    // row picked with the keyboard
 let current = null; // the open document
 
-// ── Rendering the list ─────────────────────────────────────────
+const docOf = (row) => docs[row.dataset.i];
 
-function highlight(title, marks) {
-  const parts = [];
-  let at = 0;
-  for (const [from, to] of [...marks].sort((a, b) => a[0] - b[0])) {
-    if (to <= at) continue;
-    const start = Math.max(from, at);
-    parts.push(title.slice(at, start), el('mark', { textContent: title.slice(start, to) }));
-    at = to;
-  }
-  return [...parts, title.slice(at)];
+// ── Rendering the list ─────────────────────────────────────
+
+function collectRows() {
+  rows = [...results.querySelectorAll('.row')];
+  markCurrent();
 }
 
-function row(doc, marks = []) {
-  const title = el('span', { className: 'title' }, ...highlight(doc.title, marks));
-  if (doc.version) title.append(el('span', { className: 'version', textContent: doc.version }));
-  if (doc.ext && doc.ext !== 'pdf') title.append(el('span', { className: 'ext', textContent: doc.ext }));
-  const link = el('a', { className: 'row', href: viewable(doc) ? `#/${encodePath(doc.path)}` : fileUrl(doc) },
-    title, el('span', { className: 'meta', textContent: doc.dir }));
-  link.doc = doc;
-  if (doc === current) link.setAttribute('aria-current', 'true');
-  return el('li', {}, link);
-}
-
-function renderIndex() {
-  results.replaceChildren();
-  let letter, items;
-  for (const doc of docs) { // already sorted, so each letter is one run
-    if (groupOf(doc.title) !== letter) {
-      letter = groupOf(doc.title);
-      items = el('ul');
-      const section = el('section', { className: 'letter' }, el('h2', { textContent: letter }), items);
-      section.dataset.letter = letter;
-      results.append(section);
-    }
-    items.append(row(doc));
-  }
-  if (!docs.length) {
-    results.append(el('div', { className: 'empty' },
-      el('strong', { textContent: '아직 문서가 없습니다' }), '저장소의 docs 폴더에 PDF를 올리면 여기에 나타납니다.'));
-  }
+function markCurrent() {
+  for (const row of rows) row.toggleAttribute('aria-current', docOf(row) === current);
 }
 
 function renderSearch(query) {
   const found = search(docs, query);
-  status.textContent = found.corrected
+  $('status').textContent = found.corrected
     ? `‘${found.query}’ 검색 결과 ${found.hits.length}개`
     : `${found.hits.length}개 찾음`;
-  results.replaceChildren(found.hits.length
-    ? el('ul', {}, ...found.hits.map((h) => row(h.doc, h.marks)))
-    : el('div', { className: 'empty' },
-      el('strong', { textContent: `‘${query}’ 문서가 없습니다` }), '제목 일부나 초성, 폴더 이름으로 찾아보세요.'));
+  const position = new Map(docs.map((doc, i) => [doc, i]));
+  results.innerHTML = found.hits.length
+    ? `<ul class="hits">${found.hits.map((h) => rowHtml(h.doc, position.get(h.doc), h.marks)).join('')}</ul>`
+    : `<div class="empty"><strong>‘${escapeHtml(query)}’ 문서가 없습니다</strong>제목 일부나 초성, 폴더 이름으로 찾아보세요.</div>`;
 }
 
 function render() {
   const query = input.value.trim();
   rail.hidden = !!query;
-  status.hidden = !query;
+  $('found').hidden = !query;
+  jumped = null;
   if (query) renderSearch(query);
-  else renderIndex();
-  rows = [...results.querySelectorAll('.row')];
+  else results.innerHTML = listHtml(docs);
+  collectRows();
   setActive(query && rows.length ? 0 : -1);
   list.scrollTop = Math.min(list.scrollTop, bar.offsetTop);
   spy();
@@ -90,23 +51,30 @@ function setActive(i) {
   rows[active]?.classList.remove('active');
   active = i;
   rows[active]?.classList.add('active');
+  clearTimeout(warmUp);
+  if (i >= 0) warmUp = setTimeout(prepare, 250, rows[i]);
 }
+
+function showAll() {
+  input.value = '';
+  render();
+  rows.find((row) => docOf(row) === current)?.scrollIntoView({ block: 'nearest' });
+}
+
+$('show-all').addEventListener('click', showAll);
 
 // ── ㄱㄴㄷ shortcuts ──────────────────────────────────────
 
 let jumped = null; // Letter just pressed: stays marked even when the list is too short to scroll it to the top.
 
-function buildRail() {
-  const present = new Set(docs.map((d) => groupOf(d.title)));
-  rail.replaceChildren(...GROUPS.map((letter) => el('button', {
-    type: 'button', textContent: letter, disabled: !present.has(letter),
-    ariaLabel: letter === 'A' ? '영문' : letter === '#' ? '숫자와 기타' : letter,
-  })));
-}
+// In columns the whole list is on screen, so a letter is pointed out rather than scrolled to.
+const left = (row) => Math.round(row.getBoundingClientRect().left);
+const inColumns = () => rows.length > 1 && left(rows[0]) !== left(rows[rows.length - 1]);
 
 function jump(letter) {
   jumped = letter;
-  results.querySelector(`[data-letter="${letter}"]`)?.scrollIntoView();
+  const section = results.querySelector(`[data-letter="${letter}"]`);
+  section?.scrollIntoView({ block: inColumns() ? 'nearest' : 'start' });
   spy();
 }
 
@@ -114,12 +82,13 @@ function spy() {
   if (rail.hidden) return;
   const edge = bar.getBoundingClientRect().bottom + 1;
   let letter = jumped;
-  if (!letter && list.scrollTop > 0) {
+  if (!letter && list.scrollTop > 0 && !inColumns()) {
     for (const s of results.querySelectorAll('.letter')) {
       if (s.getBoundingClientRect().top <= edge) letter = s.dataset.letter;
     }
   }
   for (const b of rail.children) b.toggleAttribute('aria-current', b.textContent === letter);
+  for (const s of results.querySelectorAll('.letter')) s.classList.toggle('here', s.dataset.letter === jumped);
 }
 
 rail.addEventListener('click', (e) => {
@@ -141,6 +110,24 @@ for (const type of ['wheel', 'touchmove', 'keydown']) {
 
 let viewer;
 const loadViewer = () => (viewer ??= import('./viewer.js'));
+const address = (doc) => new URL(fileUrl(doc), document.baseURI).href;
+
+// Start fetching a document as soon as it looks like it will be opened.
+let warmUp;
+async function prepare(row) {
+  const doc = docOf(row);
+  if (doc === current || doc.ext !== 'pdf' || navigator.connection?.saveData) return;
+  (await loadViewer()).prepare(address(doc));
+}
+results.addEventListener('pointerover', (e) => {
+  const row = e.target.closest('.row');
+  clearTimeout(warmUp);
+  if (row && e.pointerType === 'mouse') warmUp = setTimeout(prepare, 70, row);
+});
+results.addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('.row');
+  if (row && e.pointerType === 'mouse') prepare(row);
+});
 
 async function route() {
   let path = '';
@@ -152,10 +139,10 @@ async function route() {
   const previous = current;
   current = doc;
   document.body.classList.toggle('reading', !!doc);
-  document.title = doc ? `${doc.title} · Index` : 'Index';
+  document.title = doc ? `${doc.title} · ${SITE}` : SITE;
   $('viewer').hidden = !doc;
-  for (const r of rows) r.toggleAttribute('aria-current', r.doc === doc);
-  const shown = rows.find((r) => r.doc === (doc ?? previous));
+  markCurrent();
+  const shown = rows.find((row) => docOf(row) === (doc ?? previous));
   shown?.scrollIntoView({ block: 'nearest' });
 
   if (doc) {
@@ -164,7 +151,7 @@ async function route() {
     $('download').download = doc.path.split('/').pop();
     $('scroller').focus({ preventScroll: true });
     const { open } = await loadViewer();
-    if (current === doc) open(new URL(fileUrl(doc), document.baseURI).href, { image: doc.ext !== 'pdf' });
+    if (current === doc) open(address(doc), { image: isImage(doc) });
   } else {
     (await loadViewer()).close();
     if (!current) shown?.focus({ preventScroll: true });
@@ -209,29 +196,30 @@ addEventListener('keydown', (e) => {
     input.select();
   } else if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) {
     if (current) closeDoc();
-    else if (input.value) { input.value = ''; render(); }
+    else if (input.value) showAll();
   }
 });
 
-// ── Start ────────────────────────────────────────────────
+// ── Start ──────────────────────────────────────────────────
 
-try {
-  const response = await fetch('index.json', { cache: 'no-cache' });
-  if (!response.ok) throw new Error(response.status);
-  const data = await response.json();
-  docs = data.docs;
-  $('count').textContent = `문서 ${docs.length.toLocaleString('ko')}개`;
-  if (data.upload) {
-    $('upload').href = data.upload;
-    $('footer').hidden = false;
-  }
-  buildRail();
+collectRows();
+route();
+if (!current && matchMedia('(hover: hover)').matches) input.focus();
+
+const whenIdle = window.requestIdleCallback ?? setTimeout;
+whenIdle(async () => {
+  loadViewer();
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'vendor/pretendard/pretendard.css' }));
+
+  // The page itself may be a few minutes old; pick up documents added since.
+  const latest = await fetch('index.json', { cache: 'no-cache' }).then((r) => r.ok && r.text()).catch(() => null);
+  if (!latest || latest === $('data').textContent) return;
+  const open = current?.path;
+  docs = JSON.parse(latest);
+  current = docs.find((doc) => doc.path === open) ?? null;
+  $('count').textContent = `문서 ${docs.length}개`;
+  rail.innerHTML = railHtml(docs);
+  const top = list.scrollTop;
   render();
-  route();
-  if (!current && matchMedia('(hover: hover)').matches) input.focus();
-  (window.requestIdleCallback ?? setTimeout)(loadViewer);
-} catch (error) {
-  console.error(error);
-  results.replaceChildren(el('div', { className: 'empty' },
-    el('strong', { textContent: '목록을 불러오지 못했습니다' }), '잠시 후 새로고침해 주세요.'));
-}
+  list.scrollTop = top;
+});

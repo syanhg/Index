@@ -1,3 +1,5 @@
+@font-face { font-family: Page; src: url({{font}}) format('woff2'); font-weight: 400 700; font-display: swap; }
+
 :root {
   color-scheme: light;
   --ink: #16181d;
@@ -7,7 +9,7 @@
   --hover: #f5f5f6;
   --stamp: #cf3517; /* seal-ink red */
   --bar: 109px;
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  font-family: Page, 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
   color: var(--ink);
   background: #fff;
   -webkit-text-size-adjust: 100%;
@@ -26,11 +28,13 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 /* ── List ── */
 
 .list { flex: 1; min-width: 0; overflow-y: auto; container-type: inline-size; }
-.column { max-width: 808px; min-height: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; }
+.column { max-width: 1528px; min-height: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; }
 
 header { display: flex; align-items: baseline; justify-content: space-between; padding: 56px 0 20px; }
 h1 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
-#count { color: var(--sub); font-size: 14px; font-variant-numeric: tabular-nums; }
+header p { color: var(--sub); font-size: 14px; font-variant-numeric: tabular-nums; }
+header a { margin-right: 16px; }
+header a:hover { color: var(--ink); }
 
 .bar { position: sticky; top: 0; z-index: 2; height: var(--bar); background: #fff; border-bottom: 1px solid var(--line); }
 .search { position: relative; height: 60px; display: flex; align-items: center; gap: 12px; border-bottom: 2px solid var(--ink); }
@@ -51,30 +55,32 @@ kbd { font: inherit; font-size: 13px; color: var(--sub); border: 1px solid var(-
 #rail button:disabled { color: var(--faint); font-weight: 400; cursor: default; }
 #rail button:enabled:hover, #rail button[aria-current] { color: var(--stamp); }
 #rail button[aria-current] { box-shadow: inset 0 -2px var(--stamp); }
-#status { line-height: 48px; font-size: 14px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#found { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 48px; font-size: 14px; color: var(--sub); }
+#status { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#show-all { flex: none; height: 32px; padding: 0 12px; margin-right: -12px; border-radius: 8px; color: var(--ink); font-weight: 600; }
+#show-all:hover { background: var(--hover); }
 
-main { flex: 1; padding-bottom: 48px; }
+main { flex: 1; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 .letter { display: grid; grid-template-columns: 64px minmax(0, 1fr); padding: 14px 0; border-bottom: 1px solid var(--line); scroll-margin-top: var(--bar); }
 .letter:last-child { border-bottom: 0; }
 .letter h2 { position: sticky; top: calc(var(--bar) + 14px); align-self: start; font-size: 24px; line-height: 44px; font-weight: 700; }
 ul { list-style: none; margin: 0; padding: 0; }
-main > ul { padding: 14px 0; }
+.hits { padding: 14px 0; }
+.letter.here h2 { color: var(--stamp); }
+.letter.here ul { background: var(--hover); border-radius: 8px; }
 
 .row { display: flex; align-items: baseline; gap: 16px; min-height: 44px; margin: 0 -12px; padding: 10px 12px; border-radius: 8px; scroll-margin: calc(var(--bar) + 12px) 0 24px; }
-.row .title { flex: 1; min-width: 0; font-size: 17px; line-height: 24px; font-weight: 500; overflow-wrap: anywhere; }
+.row .title { flex: 1; min-width: 0; font-size: 17px; line-height: 24px; font-weight: 500; word-break: keep-all; overflow-wrap: anywhere; }
 .row .meta { color: var(--sub); font-size: 14px; max-width: 40%; text-align: right; overflow-wrap: anywhere; }
-.row .meta:empty { display: none; }
-.row .ext { font-size: 12px; line-height: 1; font-weight: 600; text-transform: uppercase; margin-left: 8px; color: var(--sub); }
-.row .version { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--sub); }
+.row .ext { font-size: 12px; font-weight: 600; text-transform: uppercase; }
+.row small { font-size: 13px; font-weight: 400; color: var(--sub); white-space: nowrap; }
 .row:hover, .row.active { background: var(--hover); }
 .row[aria-current] .title { color: var(--stamp); }
 mark { background: none; color: var(--stamp); font-weight: 700; }
 
 .empty { padding: 56px 0; text-align: center; color: var(--sub); line-height: 1.7; }
 .empty strong { display: block; color: var(--ink); font-size: 18px; font-weight: 600; }
-.empty a, .message a, footer a { text-decoration: underline; text-underline-offset: 3px; }
-footer { padding: 20px 0 calc(28px + env(safe-area-inset-bottom)); font-size: 14px; color: var(--sub); }
-footer a:hover { color: var(--ink); }
+.message a, header a { text-decoration: underline; text-underline-offset: 3px; }
 
 @container (max-width: 560px) {
   .column { padding: 0 20px; }
@@ -86,6 +92,31 @@ footer a:hover { color: var(--ink); }
   .row { flex-direction: column; gap: 1px; }
   .row .title { flex: none; max-width: 100%; }
   .row .meta { max-width: 100%; text-align: left; font-size: 13px; }
+}
+
+/* Wide screens: the whole list at a glance, in columns like the index of a book */
+@container (min-width: 640px) {
+  header { padding: 28px 0 8px; }
+  .all { columns: 264px; column-gap: 36px; padding-top: 16px; }
+  .letter { display: block; position: relative; padding: 0 0 0 28px; margin-bottom: 10px; border: 0; }
+  .letter h2 { position: absolute; top: 0; left: 0; font-size: 16px; line-height: 28px; }
+  .letter ul { margin-left: -8px; }
+  .letter li { break-inside: avoid; }
+  .letter li:first-child { break-before: avoid; }
+  .all .row { min-height: 28px; margin: 0; padding: 3px 8px; gap: 8px; border-radius: 6px; }
+  .all .title { font-size: 15px; line-height: 22px; }
+  .all small { font-size: 12px; }
+  .all .meta { font-size: 12px; }
+}
+@container (min-width: 640px) {
+  @media (pointer: coarse) { .all .row { min-height: 40px; padding-block: 9px; } .letter h2 { line-height: 40px; } }
+}
+/* Beside an open document: one compact column */
+@media (min-width: 900px) and (pointer: fine) {
+  .reading .letter { padding: 8px 0; }
+  .reading .letter h2 { font-size: 17px; line-height: 32px; top: calc(var(--bar) + 8px); }
+  .reading .row { min-height: 32px; padding-block: 5px; }
+  .reading .row .title { font-size: 15px; line-height: 22px; }
 }
 
 /* ── Viewer ── */

@@ -1,15 +1,16 @@
 // Document viewer built on PDF.js.
-const base = new URL('vendor/pdfjs/', import.meta.url).href;
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.min.mjs';
+import { EventBus, PDFFindController, PDFLinkService, PDFViewer, LinkTarget } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs';
+
+const base = new URL('vendor/pdfjs/', document.baseURI).href;
 const $ = (id) => document.getElementById(id);
 
 const styles = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `${base}pdf_viewer.css` });
 const styled = new Promise((resolve) => { styles.onload = styles.onerror = resolve; });
-document.head.prepend(styles); // first, so style.css can override it
-
-const pdfjs = await import(`${base}pdf.min.mjs`);
-const { EventBus, PDFFindController, PDFLinkService, PDFViewer, LinkTarget } = await import(`${base}pdf_viewer.mjs`);
-await styled;
+document.head.prepend(styles); // first, so the page's own styles can override it
 pdfjs.GlobalWorkerOptions.workerSrc = `${base}pdf.worker.min.mjs`;
+const worker = new pdfjs.PDFWorker(); // one worker for every document; starting it is slow
+await styled;
 
 const scroller = $('scroller'), message = $('message'), progress = $('progress');
 const pageInput = $('page'), findBar = $('find'), findInput = $('find-q'), findCount = $('find-count');
@@ -26,16 +27,71 @@ const view = new PDFViewer({
   findController: finder,
   annotationMode: pdfjs.AnnotationMode.ENABLE,
   removePageBorders: phone.matches,
+  imageResourcesPath: `${base}images/`,
 });
 links.setViewer(view);
 
-let task = null;
+// ── Documents ───────────────────────────────────────────
+
+const KEEP = 4; // documents held ready: opened lately, or about to be
+const ready = new Map(); // url → doc, least recently used first
+let shown = null;
+
+function load(url) {
+  let doc = ready.get(url);
+  if (doc) {
+    ready.delete(url); // moves it to the end
+  } else {
+    const task = pdfjs.getDocument({
+      url,
+      worker,
+      cMapUrl: `${base}cmaps/`, // needed for Korean PDFs without embedded fonts
+      standardFontDataUrl: `${base}standard_fonts/`,
+      wasmUrl: `${base}wasm/`,
+      iccUrl: `${base}iccs/`,
+    });
+    doc = { url, task, progress: 0, complete: false, askPassword: null };
+    task.onProgress = ({ loaded, total }) => {
+      if (total) doc.progress = loaded / total;
+      if (shown === doc) showProgress(doc);
+    };
+    task.onPassword = (submit, reason) => {
+      doc.askPassword = () => {
+        doc.askPassword = null;
+        const again = reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD;
+        const password = prompt(again ? '비밀번호가 맞지 않습니다. 다시 입력해 주세요.' : '비밀번호가 걸린 문서입니다. 비밀번호를 입력해 주세요.');
+        submit(password ?? new Error('cancelled'));
+      };
+      if (shown === doc) doc.askPassword(); // only once it is actually opened
+    };
+    task.promise.catch(() => ready.get(url) === doc && ready.delete(url)); // retry next time
+  }
+  ready.set(url, doc);
+  for (const [key, old] of ready) {
+    if (ready.size <= KEEP) break;
+    if (old === shown || old === doc) continue;
+    ready.delete(key);
+    old.task.destroy();
+  }
+  return doc;
+}
+
+export const prepare = load;
+
+function showProgress(doc) {
+  progress.style.width = `${Math.max(8, Math.min(100, doc.progress * 100))}%`;
+}
 
 const fit = () => { view.currentScaleValue = phone.matches ? 'page-width' : 'auto'; };
 
-function reset() {
-  task?.destroy();
-  task = null;
+export function close() {
+  // PDF.js goes on filling in pages after we leave, and would put them in the next
+  // document. Only one that has finished can be kept.
+  if (shown && !shown.complete) {
+    ready.delete(shown.url);
+    shown.task.destroy();
+  }
+  shown = null;
   view.setDocument(null);
   links.setDocument(null);
   finder.setDocument(null);
@@ -45,8 +101,6 @@ function reset() {
   $('viewer').classList.remove('is-image');
   pageInput.value = $('pages').textContent = $('zoom-fit').textContent = '';
 }
-
-export const close = reset;
 
 function showError(url) {
   const link = Object.assign(document.createElement('a'), { href: url, textContent: '파일로 열기', target: '_blank', rel: 'noopener' });
@@ -65,39 +119,27 @@ function openImage(url) {
 }
 
 export async function open(url, options = {}) {
-  reset();
+  close();
   if (options.image) return openImage(url);
-  const mine = task = pdfjs.getDocument({
-    url,
-    cMapUrl: `${base}cmaps/`, // needed for Korean PDFs without embedded fonts
-    standardFontDataUrl: `${base}standard_fonts/`,
-    wasmUrl: `${base}wasm/`,
-    iccUrl: `${base}iccs/`,
-  });
-  progress.style.width = '8%';
+  const doc = shown = load(url);
+  showProgress(doc);
   progress.hidden = false;
-  mine.onProgress = ({ loaded, total }) => {
-    if (task === mine && total) progress.style.width = `${Math.max(8, Math.min(100, loaded / total * 100))}%`;
-  };
-  mine.onPassword = (submit, reason) => {
-    const again = reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD;
-    const password = prompt(again ? '비밀번호가 맞지 않습니다. 다시 입력해 주세요.' : '비밀번호가 걸린 문서입니다. 비밀번호를 입력해 주세요.');
-    submit(password ?? new Error('cancelled'));
-  };
+  doc.askPassword?.();
   try {
-    const pdf = await mine.promise;
-    if (task !== mine) return;
+    const pdf = await doc.task.promise;
+    if (shown !== doc) return;
     view.setDocument(pdf);
+    view.pagesPromise.then(() => { if (shown === doc) doc.complete = true; });
     links.setDocument(pdf);
     finder.setDocument(pdf);
     $('pages').textContent = `/ ${pdf.numPages}`;
     pageInput.value = 1;
   } catch (error) {
-    if (task !== mine) return;
+    if (shown !== doc) return;
     console.error(error);
     showError(url);
   } finally {
-    if (task === mine) progress.hidden = true;
+    if (shown === doc) progress.hidden = true;
   }
 }
 
@@ -170,7 +212,7 @@ findInput.addEventListener('input', () => find(''));
 findBar.addEventListener('submit', (e) => { e.preventDefault(); find('again'); });
 
 addEventListener('keydown', (e) => {
-  if (!task) return;
+  if (!shown) return;
   const command = e.ctrlKey || e.metaKey;
   if (command && e.key.toLowerCase() === 'f') openFind();
   else if (command && (e.key === '=' || e.key === '+')) view.increaseScale();

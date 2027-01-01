@@ -1,4 +1,4 @@
-# Index
+# 셀메드
 
 A document index sorted ㄱㄴㄷ, with search and a built-in PDF viewer.
 

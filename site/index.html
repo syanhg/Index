@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Index</title>
+  <title>셀메드</title>
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="vendor/pretendard/pretendard.css">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
+  <link rel="preload" href="{{font}}" as="font" type="font/woff2" crossorigin>
+  <style>{{style}}</style>
+  <script type="module" src="{{app}}"></script>
 </head>
 <body>
   <div class="list" id="list">
     <div class="column">
       <header>
-        <h1>Index</h1>
-        <p id="count"></p>
+        <h1>셀메드</h1>
+        <p>{{upload}}<span id="count">{{count}}</span></p>
       </header>
 
       <div class="bar" id="bar">
@@ -27,12 +27,11 @@
                  autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
           <kbd>/</kbd>
         </div>
-        <nav id="rail" aria-label="ㄱㄴㄷ 바로가기"></nav>
-        <p id="status" role="status" hidden></p>
+        <nav id="rail" aria-label="ㄱㄴㄷ 바로가기">{{rail}}</nav>
+        <div id="found" hidden><p id="status" role="status"></p><button type="button" id="show-all">전체 목록</button></div>
       </div>
 
-      <main id="results"></main>
-      <footer id="footer" hidden><a id="upload">문서 추가</a></footer>
+      <main id="results">{{list}}</main>
     </div>
   </div>
 
@@ -76,5 +75,6 @@
       <p class="message" id="message" hidden></p>
     </div>
   </section>
+  <script type="application/json" id="data">{{data}}</script>
 </body>
 </html>
