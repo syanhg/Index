@@ -33,6 +33,11 @@ Search looks at titles and at the text of every page. Page results open at that 
 
 Keys: `/` search, `↑` `↓` `Enter` open, `Esc` back, `←` `→` turn pages, `Ctrl+F` find inside the open document.
 
+## Favorites and recent
+
+The star marks a favorite. Favorites and recently opened documents appear above the list. They are
+kept in each browser only, so they don't follow you to another device and nobody else sees them.
+
 ## Working on the site
 
 ```bash

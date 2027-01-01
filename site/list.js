@@ -45,7 +45,23 @@ export function rowHtml(doc, index, marks = []) {
   const version = doc.version ? ` <small>${escapeHtml(doc.version)}</small>` : '';
   const type = doc.ext && doc.ext !== 'pdf' ? ` <small class="ext">${escapeHtml(doc.ext)}</small>` : '';
   const folder = doc.dir ? `<span class="meta">${escapeHtml(doc.dir)}</span>` : '';
-  return `<li><a class="row" href="${escapeHtml(href)}" data-i="${index}"><span class="title">${highlight(doc.title, marks)}${version}${type}</span>${folder}</a></li>`;
+  return `<li><a class="row" href="${escapeHtml(href)}" data-i="${index}"><span class="title">${highlight(doc.title, marks)}${version}${type}</span>${folder}</a><button type="button" class="star" tabindex="-1" aria-label="즐겨찾기"></button></li>`;
+}
+
+const RECENT = 6;
+
+/** Favorites (in ㄱㄴㄷ order) and recently opened documents (latest first). */
+export function quickHtml(docs, { favorites, recent }) {
+  const position = new Map(docs.map((doc, i) => [doc.path, i]));
+  const places = (paths) => paths.map((path) => position.get(path)).filter((i) => i !== undefined);
+  const link = (i) => {
+    const doc = docs[i];
+    const href = viewable(doc) ? `#/${encodePath(doc.path)}` : fileUrl(doc);
+    return `<li><a href="${escapeHtml(href)}" data-i="${i}" title="${escapeHtml(`${doc.title} ${doc.version ?? ''}`.trim())}">${escapeHtml(doc.title)}</a></li>`;
+  };
+  const line = (name, items, after = '') => (items.length ? `<section><h2>${name}</h2><ul>${items.map(link).join('')}${after}</ul></section>` : '');
+  return line('즐겨찾기', places(favorites).sort((a, b) => a - b))
+    + line('최근', places(recent.filter((path) => !favorites.includes(path))).slice(0, RECENT), '<li><button type="button" id="clear-recent">지우기</button></li>');
 }
 
 export function listHtml(docs) {

@@ -82,6 +82,35 @@ mark { background: none; color: var(--stamp); font-weight: 700; white-space: now
 .empty strong { display: block; color: var(--ink); font-size: 18px; font-weight: 600; }
 .message a, header a { text-decoration: underline; text-underline-offset: 3px; }
 
+/* Favorites and recent */
+#quick { display: flex; flex-wrap: wrap; gap: 0 28px; padding-top: 10px; }
+#quick:empty { display: none; }
+#quick section { display: flex; gap: 8px; padding: 2px 0; }
+#quick h2 { flex: none; min-width: 48px; font-size: 13px; line-height: 32px; font-weight: 600; color: var(--sub); }
+#quick ul { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+#quick li { min-width: 0; }
+#quick a { display: block; padding: 0 10px; border-radius: 8px; background: var(--hover); font-size: 15px; line-height: 32px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quick a:hover { background: var(--line); }
+#quick a[aria-current] { color: var(--stamp); }
+#clear-recent { padding: 0 8px; font-size: 13px; line-height: 32px; color: var(--sub); }
+#clear-recent:hover { color: var(--ink); }
+@media (pointer: coarse) { #quick h2, #quick a, #clear-recent { line-height: 40px; } }
+
+.star::before { content: ''; display: block; width: 20px; height: 20px; margin: auto; background: currentColor; mask: var(--star) center / contain no-repeat; }
+.star { --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='m12 3.8 2.5 5.300 5.800.8-4.200 4 1 5.800-5.100-2.800-5.100 2.800 1-5.800-4.200-4 5.800-.8z'/%3E%3C/svg%3E"); }
+.star[aria-pressed="true"] { --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 3 2.700 5.800 6.400.8-4.700 4.400 1.200 6.300L12 17.200l-5.600 3.100 1.200-6.300-4.700-4.400 6.400-.8z'/%3E%3C/svg%3E"); color: var(--stamp) !important; }
+li { position: relative; }
+li > .star { position: absolute; top: 0; right: 0; width: 34px; height: 100%; max-height: 44px; border-radius: 8px; color: var(--sub); background: inherit; opacity: 0; }
+li > .star::before { width: 17px; height: 17px; }
+li > .star:hover { color: var(--ink); }
+li > .star[aria-pressed="true"] { opacity: 1; }
+li:has(> .star[aria-pressed="true"]) > .row { padding-right: 36px; }
+@media (hover: hover) {
+  li:hover > .star { opacity: 1; background: var(--hover); }
+  li:hover > .row { background: var(--hover); }
+}
+@media not (hover: hover) { li > .star { pointer-events: none; } } /* on phones the star in the document does this */
+
 /* Pages that contain the search words */
 .kind { margin-top: 20px; font-size: 13px; font-weight: 600; color: var(--sub); }
 .kind + .hits { padding-top: 4px; }
@@ -114,16 +143,16 @@ mark { background: none; color: var(--stamp); font-weight: 700; white-space: now
 
 /* Wide screens: the whole list at a glance, in columns like the index of a book */
 @container (min-width: 640px) {
-  header { padding: 28px 0 8px; }
-  .all { columns: 264px; column-gap: 36px; padding-top: 16px; }
-  .letter { display: block; position: relative; padding: 0 0 0 28px; margin-bottom: 10px; border: 0; }
+  header { padding: 20px 0 4px; }
+  .all { columns: 264px; column-gap: 36px; padding-top: 12px; }
+  .letter { display: block; position: relative; padding: 0 0 0 28px; margin-bottom: 8px; border: 0; }
   .letter h2 { position: absolute; top: 0; left: 0; font-size: 16px; line-height: 28px; }
   .letter ul { margin-left: -8px; }
   .letter li { break-inside: avoid; }
   .letter li:first-child { break-before: avoid; }
   .all .row { min-height: 28px; margin: 0; padding: 3px 8px; gap: 8px; border-radius: 6px; }
   .all .title { font-size: 15px; line-height: 22px; }
-  .all small { font-size: 12px; }
+  .all small { font-size: 12px; line-height: 1; }
   .all .meta { font-size: 12px; }
 }
 @container (min-width: 640px) {

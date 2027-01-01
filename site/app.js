@@ -1,6 +1,7 @@
 import { fromQwerty, search } from './hangul.js';
-import { downloadUrl, escapeHtml, fileUrl, isImage, listHtml, pagesHtml, railHtml, rowHtml, viewable } from './list.js';
+import { downloadUrl, escapeHtml, fileUrl, isImage, listHtml, pagesHtml, quickHtml, railHtml, rowHtml, viewable } from './list.js';
 import { searchPages, wordsOn } from './pages.js';
+import { clearRecent, isFavorite, onChange, remember, saved, toggleFavorite } from './saved.js';
 
 const $ = (id) => document.getElementById(id);
 const list = $('list'), bar = $('bar'), input = $('q'), rail = $('rail'), results = $('results');
@@ -17,14 +18,51 @@ const docOf = (row) => docs[row.dataset.i];
 
 function collectRows() {
   rows = [...results.querySelectorAll('.row')];
+  markFavorites();
   markCurrent();
 }
+
+// ── Favorites and recent ───────────────────────────────────
+
+const quick = $('quick');
+
+function renderQuick() {
+  quick.innerHTML = quickHtml(docs, saved);
+  quick.hidden = !!input.value.trim();
+  markCurrent();
+}
+
+function markFavorites() {
+  for (const row of rows) row.nextElementSibling?.setAttribute('aria-pressed', isFavorite(docOf(row).path));
+  $('favorite').setAttribute('aria-pressed', !!current && isFavorite(current.path));
+}
+
+function star(doc) {
+  const before = quick.offsetHeight;
+  toggleFavorite(doc.path);
+  markFavorites();
+  renderQuick();
+  list.scrollTop += list.scrollTop > bar.offsetTop ? quick.offsetHeight - before : 0; // keep the list still under the pointer
+}
+
+results.addEventListener('click', (e) => {
+  if (e.target.matches('.star')) star(docOf(e.target.previousElementSibling));
+});
+$('favorite').addEventListener('click', () => current && star(current));
+quick.addEventListener('click', (e) => {
+  if (e.target.id !== 'clear-recent') return;
+  clearRecent();
+  renderQuick();
+});
+onChange(() => { markFavorites(); renderQuick(); });
+
 
 function markCurrent() {
   for (const row of rows) {
     const same = row.classList.contains('page') ? row.getAttribute('href') === location.hash : docOf(row) === current;
     row.toggleAttribute('aria-current', same);
   }
+  for (const link of $('quick').querySelectorAll('a')) link.toggleAttribute('aria-current', docOf(link) === current);
 }
 
 // The text of all pages (about 0.5 MB) is fetched quietly after the list is on screen.
@@ -67,6 +105,7 @@ function render() {
   const query = input.value.trim();
   rail.hidden = !!query;
   $('found').hidden = !query;
+  quick.hidden = !!query;
   jumped = null;
   if (query) renderSearch(query);
   else results.innerHTML = listHtml(docs);
@@ -164,13 +203,13 @@ async function prepare(row) {
   if (doc === current || doc.ext !== 'pdf' || navigator.connection?.saveData) return;
   (await loadViewer()).prepare(address(doc));
 }
-results.addEventListener('pointerover', (e) => {
-  const row = e.target.closest('.row');
+list.addEventListener('pointerover', (e) => {
+  const row = e.target.closest('a[data-i]');
   clearTimeout(warmUp);
   if (row && e.pointerType === 'mouse') warmUp = setTimeout(prepare, 70, row);
 });
-results.addEventListener('pointerdown', (e) => {
-  const row = e.target.closest('.row');
+list.addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('a[data-i]');
   if (row && e.pointerType === 'mouse') prepare(row);
 });
 
@@ -210,12 +249,15 @@ async function route() {
 
   if (doc) {
     $('doc-title').textContent = doc.title;
+    remember(doc.path); // shown once the document is closed, so links don't move while browsing
+    markFavorites();
     $('open-raw').href = $('download').href = downloadUrl(doc);
     $('download').download = doc.path.split('/').pop();
     $('scroller').focus({ preventScroll: true });
     const [{ open }, spot] = await Promise.all([loadViewer(), place()]);
     if (current === doc) open(address(doc), { image: isImage(doc), spot });
   } else {
+    renderQuick();
     (await loadViewer()).close();
     if (!current) shown?.focus({ preventScroll: true });
   }
@@ -278,6 +320,7 @@ addEventListener('keydown', (e) => {
 
 // ── Start ──────────────────────────────────────────────────
 
+renderQuick();
 collectRows();
 route();
 if (!current && matchMedia('(hover: hover)').matches) input.focus();
@@ -300,6 +343,7 @@ whenIdle(async () => {
   $('count').textContent = `문서 ${docs.length}개`;
   rail.innerHTML = railHtml(docs);
   const top = list.scrollTop;
+  renderQuick();
   render();
   list.scrollTop = top;
   loadPages();

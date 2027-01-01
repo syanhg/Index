@@ -31,6 +31,7 @@
         <div id="found" hidden><p id="status" role="status"></p><button type="button" id="show-all">전체 목록</button></div>
       </div>
 
+      <div id="quick"></div>
       <main id="results">{{list}}</main>
     </div>
   </div>
@@ -49,6 +50,7 @@
         <button id="zoom-fit" aria-label="너비에 맞춤" title="너비에 맞춤"></button>
         <button id="zoom-in" aria-label="확대" title="확대"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
       </div>
+      <button id="favorite" class="star" aria-label="즐겨찾기" aria-pressed="false" title="즐겨찾기"></button>
       <button id="find-open" aria-label="문서 안에서 찾기" title="문서 안에서 찾기 (Ctrl+F)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
       </button>

@@ -127,7 +127,7 @@ const data = JSON.stringify({ pages: pagesFile, docs }).replaceAll('<', '\\u003c
 await writeFile(join(OUT, 'index.json'), data);
 
 // One small font with just the characters on the page. The full one loads later, for typing.
-const letters = new Set(template + data + GROUPS.join('') + await readFile('site/app.js', 'utf8') + await readFile('site/viewer.js', 'utf8'));
+const letters = new Set(template + data + GROUPS.join('') + (await Promise.all((await readdir('site')).filter((f) => f.endsWith('.js')).map((f) => readFile(`site/${f}`, 'utf8')))).join(''));
 for (let c = 32; c < 127; c += 1) letters.add(String.fromCharCode(c));
 const fontData = await subsetFont(await readFile(`${pretendard}/woff2/PretendardVariable.woff2`), [...letters].join(''), {
   targetFormat: 'woff2', variationAxes: { wght: { min: 400, max: 700 } },
