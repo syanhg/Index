@@ -1,6 +1,6 @@
 // Collects the documents and writes the static site to _site/.
 import { execFile } from 'node:child_process';
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { promisify } from 'node:util';
@@ -51,7 +51,6 @@ for await (const [source, name] of sources()) {
   });
 }
 const entries = [...found.values()].sort((a, b) => compareTitles(a.title, b.title) || compareTitles(a.path, b.path));
-const docs = entries.map(({ source, ...doc }) => doc);
 
 // ── Documents ───────────────────────────────────────────
 
@@ -60,11 +59,25 @@ const run = promisify(execFile);
 const hasQpdf = await run('qpdf', ['--version']).then(() => true, () => false);
 if (!hasQpdf) console.warn('qpdf not found: PDFs are copied as they are and open more slowly');
 
-async function publish({ source, path, ext }) {
+const HUGE = 15 * 2 ** 20;
+
+async function publish(entry) {
+  const { source, path, ext } = entry;
   const target = join(OUT, 'docs', path);
   await mkdir(dirname(target), { recursive: true });
   if (hasQpdf && ext === 'pdf' && !(await readFile(source)).includes('/ByteRange')) { // rewriting would void a signature
     const args = ['--linearize', '--object-streams=generate', '--warning-exit-0', source, target];
+    const { size } = await stat(source);
+    if (size > HUGE) { // view a copy with compressed pictures, download the original
+      const smaller = await run('qpdf', ['--optimize-images', ...args]).then(() => stat(target), () => null);
+      if (smaller && smaller.size < size * 0.7) {
+        const original = join(OUT, 'original', path);
+        await mkdir(dirname(original), { recursive: true });
+        await cp(source, original);
+        entry.original = true;
+        return true;
+      }
+    }
     if (await run('qpdf', args).then(() => true, () => false)) return true;
   }
   await cp(source, target); // also locked or damaged files
@@ -76,6 +89,8 @@ let reordered = 0;
 await Promise.all(Array.from({ length: availableParallelism() }, async () => {
   for (let entry; (entry = queue.pop());) if (await publish(entry)) reordered += 1;
 }));
+
+const docs = entries.map(({ source, ...doc }) => doc);
 
 // ── Page ────────────────────────────────────────────────
 

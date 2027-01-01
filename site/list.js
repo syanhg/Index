@@ -8,6 +8,7 @@ export const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => ENTITIES[c]);
 
 const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/');
 export const fileUrl = (doc) => `docs/${encodePath(doc.path)}`;
+export const downloadUrl = (doc) => (doc.original ? `original/${encodePath(doc.path)}` : fileUrl(doc));
 export const isImage = (doc) => IMAGES.includes(doc.ext);
 export const viewable = (doc) => doc.ext === 'pdf' || isImage(doc);
 

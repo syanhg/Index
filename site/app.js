@@ -1,5 +1,5 @@
 import { search } from './hangul.js';
-import { escapeHtml, fileUrl, isImage, listHtml, railHtml, rowHtml, viewable } from './list.js';
+import { downloadUrl, escapeHtml, fileUrl, isImage, listHtml, railHtml, rowHtml, viewable } from './list.js';
 
 const $ = (id) => document.getElementById(id);
 const list = $('list'), bar = $('bar'), input = $('q'), rail = $('rail'), results = $('results');
@@ -147,7 +147,7 @@ async function route() {
 
   if (doc) {
     $('doc-title').textContent = doc.title;
-    $('open-raw').href = $('download').href = fileUrl(doc);
+    $('open-raw').href = $('download').href = downloadUrl(doc);
     $('download').download = doc.path.split('/').pop();
     $('scroller').focus({ preventScroll: true });
     const { open } = await loadViewer();
