@@ -111,38 +111,6 @@ li:has(> .star[aria-pressed="true"]) > .row { padding-right: 36px; }
 }
 @media not (hover: hover) { li > .star { pointer-events: none; } } /* on phones the star in the document does this */
 
-/* Asking Gemini */
-.spark::before { content: ''; display: block; width: 17px; height: 17px; margin: auto; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 3.500c.7 4.800 3.700 7.800 8.500 8.500-4.800.7-7.800 3.700-8.500 8.500-.7-4.800-3.700-7.800-8.500-8.500 4.800-.7 7.800-3.700 8.500-8.500z'/%3E%3C/svg%3E") center / contain no-repeat; }
-li > .spark { position: absolute; top: 0; right: 34px; width: 34px; height: 100%; max-height: 44px; color: var(--sub); opacity: 0; pointer-events: none; }
-li > .spark:hover { color: var(--ink); }
-@media (hover: hover) { li:hover > .spark { opacity: 1; pointer-events: auto; background: var(--hover); } }
-#ask-open { display: flex; align-items: center; justify-content: center; gap: 6px; width: auto; padding: 0 10px 0 8px; font-size: 14px; font-weight: 600; }
-
-dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 16px; color: var(--ink); background: #fff; box-shadow: 0 12px 48px rgb(22 24 29 / 22%); }
-dialog::backdrop { background: rgb(22 24 29 / 32%); }
-.sheet { padding: 20px 24px; word-break: keep-all; }
-.sheet .top { display: flex; align-items: center; justify-content: space-between; margin-right: -8px; }
-.sheet h2 { font-size: 18px; font-weight: 700; }
-#ask-close { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; }
-#ask-close:hover { background: var(--hover); }
-#ask-title { color: var(--sub); font-size: 15px; margin-bottom: 14px; }
-#ask-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-#ask-kinds button { height: 36px; padding: 0 12px; border-radius: 8px; background: var(--hover); font-size: 14px; font-weight: 600; }
-#ask-kinds button:hover { background: var(--line); }
-#ask-kinds button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-#ask-text { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--faint); border-radius: 10px; font: inherit; font-size: 16px; line-height: 1.55; color: inherit; background: #fff; resize: vertical; field-sizing: content; min-height: 200px; max-height: 42dvh; }
-.sheet label { display: block; margin: 12px 0 0; font-size: 14px; line-height: 24px; cursor: pointer; }
-.sheet label small { color: var(--sub); font-size: 13px; margin-left: 4px; }
-.sheet label:has(:disabled) { color: var(--sub); }
-#ask-paste { width: 17px; height: 17px; margin: 0 6px 0 0; vertical-align: -3px; accent-color: var(--ink); }
-#ask-steps { margin: 14px 0 0; padding: 12px 16px 12px 34px; border-radius: 10px; background: var(--hover); font-size: 14px; line-height: 1.6; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 16px; }
-#ask-go { height: 48px; padding: 0 24px; border-radius: 10px; background: var(--stamp); color: #fff; font-size: 16px; font-weight: 600; }
-#ask-go:hover { background: #b42c11; }
-#ask-go:disabled { background: var(--faint); }
-#ask-other { font-size: 14px; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
-.sheet .note { margin-top: 10px; font-size: 13px; color: var(--sub); }
-
 /* Pages that contain the search words */
 .kind { margin-top: 20px; font-size: 13px; font-weight: 600; color: var(--sub); }
 .kind + .hits { padding-top: 4px; }
@@ -234,10 +202,7 @@ dialog::backdrop { background: rgb(22 24 29 / 32%); }
 .message { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.7; padding: 24px; color: var(--sub); background: #fff; }
 
 @media (max-width: 640px) {
-  .zoom, #open-raw, #ask-open span { display: none; }
-  #ask-open { width: 40px; padding: 0; }
-  .sheet { padding: 16px 18px calc(18px + env(safe-area-inset-bottom)); }
-  #ask-go { flex: 1 1 100%; }
+  .zoom { display: none; }
   .find input { flex: 1; }
   .tools h2 { margin-right: 4px; }
   .group { margin-right: 0; }

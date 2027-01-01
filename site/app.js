@@ -1,4 +1,3 @@
-import { ask } from './ask.js';
 import { fromQwerty, search } from './hangul.js';
 import { downloadUrl, escapeHtml, fileUrl, isImage, listHtml, pagesHtml, quickHtml, railHtml, rowHtml, viewable } from './list.js';
 import { searchPages, wordsOn } from './pages.js';
@@ -48,16 +47,7 @@ function star(doc) {
 
 results.addEventListener('click', (e) => {
   if (e.target.matches('.star')) star(docOf(e.target.previousElementSibling));
-  else if (e.target.matches('.spark')) askGemini(docOf(e.target.parentElement.firstElementChild));
 });
-
-function askGemini(doc) {
-  ask({ title: doc.title, name: doc.path.split('/').pop(), ext: doc.ext, url: address(doc) }, async () => {
-    if (!pages) await loadPages();
-    return pages?.[docs.indexOf(doc)];
-  });
-}
-$('ask-open').addEventListener('click', () => current && askGemini(current));
 $('favorite').addEventListener('click', () => current && star(current));
 quick.addEventListener('click', (e) => {
   if (e.target.id !== 'clear-recent') return;
@@ -316,7 +306,6 @@ input.addEventListener('keydown', (e) => {
 });
 
 addEventListener('keydown', (e) => {
-  if (document.querySelector('dialog[open]')) return;
   const typing = e.target.matches?.('input');
   const command = e.ctrlKey || e.metaKey;
   if ((e.key === '/' && !typing && !command) || (command && e.key.toLowerCase() === 'k')) {

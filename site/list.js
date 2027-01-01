@@ -45,7 +45,7 @@ export function rowHtml(doc, index, marks = []) {
   const version = doc.version ? ` <small>${escapeHtml(doc.version)}</small>` : '';
   const type = doc.ext && doc.ext !== 'pdf' ? ` <small class="ext">${escapeHtml(doc.ext)}</small>` : '';
   const folder = doc.dir ? `<span class="meta">${escapeHtml(doc.dir)}</span>` : '';
-  return `<li><a class="row" href="${escapeHtml(href)}" data-i="${index}"><span class="title">${highlight(doc.title, marks)}${version}${type}</span>${folder}</a><button type="button" class="star" tabindex="-1" aria-label="즐겨찾기"></button>${viewable(doc) ? '<button type="button" class="spark" tabindex="-1" aria-label="Gemini에게 묻기" title="Gemini에게 묻기"></button>' : ''}</li>`;
+  return `<li><a class="row" href="${escapeHtml(href)}" data-i="${index}"><span class="title">${highlight(doc.title, marks)}${version}${type}</span>${folder}</a><button type="button" class="star" tabindex="-1" aria-label="즐겨찾기"></button></li>`;
 }
 
 const RECENT = 6;

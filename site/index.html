@@ -51,9 +51,6 @@
         <button id="zoom-in" aria-label="확대" title="확대"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
       </div>
       <button id="favorite" class="star" aria-label="즐겨찾기" aria-pressed="false" title="즐겨찾기"></button>
-      <button id="ask-open" aria-label="Gemini에게 묻기" title="Gemini에게 묻기">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500c.7 4.800 3.700 7.800 8.500 8.500-4.800.7-7.800 3.700-8.500 8.500-.7-4.800-3.700-7.800-8.500-8.500 4.800-.7 7.800-3.700 8.500-8.500z"/></svg><span>Gemini</span>
-      </button>
       <button id="find-open" aria-label="문서 안에서 찾기" title="문서 안에서 찾기 (Ctrl+F)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
       </button>
@@ -80,24 +77,6 @@
       <p class="message" id="message" hidden></p>
     </div>
   </section>
-  <dialog id="ask" aria-labelledby="ask-heading">
-    <div class="sheet">
-      <div class="top">
-        <h2 id="ask-heading">Gemini에게 묻기</h2>
-        <button type="button" id="ask-close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
-      </div>
-      <p id="ask-title"></p>
-      <div id="ask-kinds" role="group" aria-label="질문 고르기"></div>
-      <textarea id="ask-text" rows="9" aria-label="질문"></textarea>
-      <label><input type="checkbox" id="ask-paste"> 파일 대신 본문 글자를 함께 복사하기 <small>첨부 없이 바로 질문</small></label>
-      <ol id="ask-steps"></ol>
-      <div class="actions">
-        <button type="button" id="ask-go">복사하고 Gemini 열기</button>
-        <button type="button" id="ask-other">공유 창에 Gemini가 없어요</button>
-      </div>
-      <p class="note">문서와 질문은 Google Gemini로 전송됩니다.</p>
-    </div>
-  </dialog>
   <script type="application/json" id="data">{{data}}</script>
 </body>
 </html>

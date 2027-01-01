@@ -38,12 +38,6 @@ Keys: `/` search, `↑` `↓` `Enter` open, `Esc` back, `←` `→` turn pages, 
 The star marks a favorite. Favorites and recently opened documents appear above the list. They are
 kept in each browser only, so they don't follow you to another device and nobody else sees them.
 
-## Asking Gemini
-
-The spark button prepares a question in Korean about a document. On phones it shares the file to the
-Gemini app; on computers it copies the question, downloads the file and opens Gemini, because a website
-cannot attach files to Gemini itself. The ready-made questions are in `site/prompts.js`.
-
 ## Working on the site
 
 ```bash

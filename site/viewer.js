@@ -261,7 +261,7 @@ const flipping = (e) => !e.target.matches?.('input') && !e.altKey && !e.ctrlKey 
   && scroller.scrollWidth <= scroller.clientWidth + 1;
 
 addEventListener('keydown', (e) => {
-  if (!shown || document.querySelector('dialog[open]')) return;
+  if (!shown) return;
   const command = e.ctrlKey || e.metaKey;
   if (command && e.key.toLowerCase() === 'f') openFind();
   else if (command && (e.key === '=' || e.key === '+')) view.increaseScale();
