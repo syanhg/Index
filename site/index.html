@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Index</title>
+  <meta name="description" content="ㄱㄴㄷ순 문서 색인">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="vendor/pretendard/pretendard.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="list" id="list">
+    <div class="column">
+      <header>
+        <h1>Index</h1>
+        <p id="count"></p>
+      </header>
+
+      <div class="bar" id="bar">
+        <div class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          <input id="q" type="search" placeholder="문서 검색, 초성도 돼요 (ㄱㅇㅅ)" aria-label="문서 검색"
+                 autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+          <kbd>/</kbd>
+        </div>
+        <nav id="rail" aria-label="ㄱㄴㄷ 바로가기"></nav>
+        <p id="status" role="status" hidden></p>
+      </div>
+
+      <main id="results"></main>
+      <footer id="footer" hidden><a id="upload">문서 추가</a></footer>
+    </div>
+  </div>
+
+  <section class="viewer" id="viewer" aria-label="문서 보기" hidden>
+    <div class="tools">
+      <button id="close" aria-label="목록으로 (Esc)" title="목록으로 (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+      </button>
+      <h2 id="doc-title"></h2>
+      <div class="group pages">
+        <input id="page" inputmode="numeric" aria-label="쪽 번호" autocomplete="off"><span id="pages"></span>
+      </div>
+      <div class="group zoom">
+        <button id="zoom-out" aria-label="축소" title="축소"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+        <button id="zoom-fit" aria-label="너비에 맞춤" title="너비에 맞춤"></button>
+        <button id="zoom-in" aria-label="확대" title="확대"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+      </div>
+      <button id="find-open" aria-label="문서 안에서 찾기" title="문서 안에서 찾기 (Ctrl+F)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      </button>
+      <a id="open-raw" target="_blank" rel="noopener" aria-label="새 탭에서 열기 (인쇄)" title="새 탭에서 열기 (인쇄)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4.5h6v6M19 5l-8 8M10 5.5H5.5v13h13V14"/></svg>
+      </a>
+      <a id="download" download aria-label="내려받기" title="내려받기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v10.5M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/></svg>
+      </a>
+    </div>
+
+    <form class="find" id="find" hidden>
+      <input id="find-q" type="search" placeholder="이 문서에서 찾기" aria-label="이 문서에서 찾기" autocomplete="off" enterkeyhint="search">
+      <span id="find-count" role="status"></span>
+      <button type="button" id="find-prev" aria-label="이전 결과" title="이전 결과"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14.5 6-6 6 6"/></svg></button>
+      <button type="submit" aria-label="다음 결과" title="다음 결과"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button>
+      <button type="button" id="find-close" aria-label="찾기 닫기" title="찾기 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+    </form>
+
+    <div class="stage">
+      <div class="progress" id="progress" hidden></div>
+      <div class="scroller" id="scroller" tabindex="-1"><div class="pdfViewer"></div></div>
+      <p class="message" id="message" hidden></p>
+    </div>
+  </section>
+</body>
+</html>
