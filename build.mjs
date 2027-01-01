@@ -15,7 +15,8 @@ async function* walk(dir) {
   }
 }
 
-// Everything in docs/, plus documents uploaded to the top folder by mistake.
+// Everything in docs/, plus documents uploaded to the top folder. Those come last,
+// so a file uploaded again under the same name replaces the older copy.
 async function* sources() {
   for await (const path of walk('docs')) yield [path, path.split(sep).slice(1).join('/')];
   for (const name of await readdir('.')) if (DOCUMENT.test(name)) yield [name, name];
@@ -25,7 +26,7 @@ await rm(OUT, { recursive: true, force: true });
 await cp('site', OUT, { recursive: true });
 
 // Korean filenames uploaded from a Mac arrive decomposed (NFD); store them composed.
-const docs = [];
+const found = new Map();
 for await (const [source, name] of sources()) {
   const path = name.normalize('NFC');
   const parts = path.split('/');
@@ -35,7 +36,7 @@ for await (const [source, name] of sources()) {
   await cp(source, join(OUT, 'docs', path));
   const title = file.slice(0, file.length - ext.length).replace(/[_\s]+/g, ' ').trim();
   const [, label, version] = title.match(/^(.+?) ?\bve+r\.? ?(\d[\d.]*)$/i) ?? [null, title];
-  docs.push({
+  found.set(path, {
     title: label,
     version: version && `ver.${version}`,
     dir: parts.join(' / '),
@@ -43,7 +44,7 @@ for await (const [source, name] of sources()) {
     path,
   });
 }
-docs.sort((a, b) => compareTitles(a.title, b.title) || compareTitles(a.path, b.path));
+const docs = [...found.values()].sort((a, b) => compareTitles(a.title, b.title) || compareTitles(a.path, b.path));
 
 const { VERCEL_GIT_REPO_OWNER: owner, VERCEL_GIT_REPO_SLUG: repo } = process.env;
 await writeFile(join(OUT, 'index.json'), JSON.stringify({
