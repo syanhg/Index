@@ -2,8 +2,6 @@
 
 A document index sorted ㄱㄴㄷ, with search and a built-in PDF viewer.
 
-**https://syanhg.github.io/Index/**
-
 ## Adding documents
 
 1. Open [the upload page](https://github.com/syanhg/Index/upload/main/docs).
