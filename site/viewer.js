@@ -13,6 +13,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = `${base}pdf.worker.min.mjs`;
 
 const scroller = $('scroller'), message = $('message'), progress = $('progress');
 const pageInput = $('page'), findBar = $('find'), findInput = $('find-q'), findCount = $('find-count');
+const image = $('image');
 const phone = matchMedia('(max-width: 640px)');
 
 const bus = new EventBus();
@@ -39,14 +40,33 @@ function reset() {
   links.setDocument(null);
   finder.setDocument(null);
   closeFind();
-  message.hidden = progress.hidden = true;
+  image.hidden = message.hidden = progress.hidden = true;
+  image.replaceChildren();
+  $('viewer').classList.remove('is-image');
   pageInput.value = $('pages').textContent = $('zoom-fit').textContent = '';
 }
 
 export const close = reset;
 
-export async function open(url) {
+function showError(url) {
+  const link = Object.assign(document.createElement('a'), { href: url, textContent: '파일로 열기', target: '_blank', rel: 'noopener' });
+  message.replaceChildren('문서를 표시하지 못했습니다.', document.createElement('br'), link);
+  message.hidden = false;
+}
+
+function openImage(url) {
+  const picture = Object.assign(new Image(), { src: url, alt: $('doc-title').textContent });
+  picture.onclick = () => image.classList.toggle('full'); // fit ↔ actual size
+  picture.onerror = () => { if (picture.isConnected) showError(url); };
+  image.classList.remove('full');
+  image.replaceChildren(picture);
+  image.hidden = false;
+  $('viewer').classList.add('is-image');
+}
+
+export async function open(url, options = {}) {
   reset();
+  if (options.image) return openImage(url);
   const mine = task = pdfjs.getDocument({
     url,
     cMapUrl: `${base}cmaps/`, // needed for Korean PDFs without embedded fonts
@@ -75,9 +95,7 @@ export async function open(url) {
   } catch (error) {
     if (task !== mine) return;
     console.error(error);
-    const link = Object.assign(document.createElement('a'), { href: url, textContent: '파일로 열기', target: '_blank', rel: 'noopener' });
-    message.replaceChildren('문서를 표시하지 못했습니다.', document.createElement('br'), link);
-    message.hidden = false;
+    showError(url);
   } finally {
     if (task === mine) progress.hidden = true;
   }

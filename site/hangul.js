@@ -15,8 +15,10 @@ const syllable = (cho, jung, jong = 0) => String.fromCharCode(GA + (cho * 21 + j
 
 export const GROUPS = [...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ', 'A', '#'];
 
-// Leading symbols don't affect the order: "(주)한국" files under ㅈ.
-const sortKey = (title) => title.replace(/^[^\p{L}\p{N}]+/u, '') || title;
+// Tags and symbols in front don't affect the order: "[3]덴톤" files under ㄷ, "(주)한국" under ㅎ.
+const sortKey = (title) => title
+  .replace(/^(?:\s*(?:\[[^\]]*\]|\([^)]*\)))+(?=.*[\p{L}\p{N}])/u, '')
+  .replace(/^[^\p{L}\p{N}]+/u, '') || title;
 
 export function groupOf(title) {
   const ch = sortKey(title)[0] ?? '';

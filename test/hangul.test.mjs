@@ -19,9 +19,12 @@ test('orders numbers by value', () => {
 });
 
 test('groups by first letter, ignoring leading symbols', () => {
-  assert.equal(groupOf('(주)한국'), 'ㅈ');
+  assert.equal(groupOf('(주)한국'), 'ㅎ');
   assert.equal(groupOf('「민법」 해설'), 'ㅁ');
-  assert.equal(groupOf('[2024] 계약서'), '#');
+  assert.equal(groupOf('[2024] 계약서'), 'ㄱ');
+  assert.equal(groupOf('[3]덴톤플렉스'), 'ㄷ');
+  assert.equal(groupOf('[공지] (긴급) 안내'), 'ㅇ');
+  assert.equal(groupOf('(가)'), 'ㄱ');
   assert.equal(groupOf('쌍둥이'), 'ㅅ');
   assert.equal(groupOf('Ábc'), 'A');
   assert.equal(groupOf('ㄱ 모음'), 'ㄱ');

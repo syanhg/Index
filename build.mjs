@@ -4,7 +4,7 @@ import { join, dirname, extname, sep } from 'node:path';
 import { compareTitles } from './site/hangul.js';
 
 const OUT = '_site';
-const DOCUMENT = /\.(pdf|hwpx?|docx?|xlsx?|pptx?)$/i;
+const DOCUMENT = /\.(pdf|hwpx?|docx?|xlsx?|pptx?|jpe?g|png|webp|gif)$/i;
 
 async function* walk(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {

@@ -10,7 +10,7 @@ A document index sorted ㄱㄴㄷ, with search and a built-in PDF viewer.
 
 - The file name becomes the title (`근로_계약서_ver.01.pdf` → 근로 계약서, with a small ver.01).
 - Folders inside `docs/` appear next to the title and are searchable.
-- Other file types (HWP, Word, Excel…) are listed too, and open or download directly.
+- Images open in the viewer too. Other files (HWP, Word, Excel…) are listed and download.
 - To remove a document, delete its file from `docs/`.
 - GitHub's upload page accepts files up to 25 MB; pushing with git allows up to 100 MB.
 

@@ -10,6 +10,8 @@ const el = (tag, props = {}, ...children) => {
 };
 
 const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/');
+const IMAGES = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+const viewable = (doc) => doc.ext === 'pdf' || IMAGES.includes(doc.ext);
 const fileUrl = (doc) => `docs/${encodePath(doc.path)}`;
 
 let docs = [];
@@ -32,11 +34,10 @@ function highlight(title, marks) {
 }
 
 function row(doc, marks = []) {
-  const isPdf = doc.ext === 'pdf';
   const title = el('span', { className: 'title' }, ...highlight(doc.title, marks));
   if (doc.version) title.append(el('span', { className: 'version', textContent: doc.version }));
-  if (!isPdf && doc.ext) title.append(el('span', { className: 'ext', textContent: doc.ext }));
-  const link = el('a', { className: 'row', href: isPdf ? `#/${encodePath(doc.path)}` : fileUrl(doc) },
+  if (doc.ext && doc.ext !== 'pdf') title.append(el('span', { className: 'ext', textContent: doc.ext }));
+  const link = el('a', { className: 'row', href: viewable(doc) ? `#/${encodePath(doc.path)}` : fileUrl(doc) },
     title, el('span', { className: 'meta', textContent: doc.dir }));
   link.doc = doc;
   if (doc === current) link.setAttribute('aria-current', 'true');
@@ -144,7 +145,7 @@ const loadViewer = () => (viewer ??= import('./viewer.js'));
 async function route() {
   let path = '';
   try { path = decodeURIComponent(location.hash.replace(/^#\/?/, '')).normalize('NFC'); } catch { /* malformed link */ }
-  const doc = docs.find((d) => d.path === path && d.ext === 'pdf') ?? null;
+  const doc = docs.find((d) => d.path === path && viewable(d)) ?? null;
   if (path && !doc) history.replaceState(null, '', location.pathname + location.search);
   if (doc === current) return;
 
@@ -163,7 +164,7 @@ async function route() {
     $('download').download = doc.path.split('/').pop();
     $('scroller').focus({ preventScroll: true });
     const { open } = await loadViewer();
-    if (current === doc) open(new URL(fileUrl(doc), document.baseURI).href);
+    if (current === doc) open(new URL(fileUrl(doc), document.baseURI).href, { image: doc.ext !== 'pdf' });
   } else {
     (await loadViewer()).close();
     if (!current) shown?.focus({ preventScroll: true });
