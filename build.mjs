@@ -1,9 +1,10 @@
-// Scans docs/ and writes the static site to _site/.
+// Collects the documents and writes the static site to _site/.
 import { cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import { join, dirname, extname } from 'node:path';
+import { join, dirname, extname, sep } from 'node:path';
 import { compareTitles } from './site/hangul.js';
 
 const OUT = '_site';
+const DOCUMENT = /\.(pdf|hwpx?|docx?|xlsx?|pptx?)$/i;
 
 async function* walk(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
@@ -14,20 +15,29 @@ async function* walk(dir) {
   }
 }
 
+// Everything in docs/, plus documents uploaded to the top folder by mistake.
+async function* sources() {
+  for await (const path of walk('docs')) yield [path, path.split(sep).slice(1).join('/')];
+  for (const name of await readdir('.')) if (DOCUMENT.test(name)) yield [name, name];
+}
+
 await rm(OUT, { recursive: true, force: true });
 await cp('site', OUT, { recursive: true });
 
 // Korean filenames uploaded from a Mac arrive decomposed (NFD); store them composed.
 const docs = [];
-for await (const source of walk('docs')) {
-  const path = source.split('\\').join('/').slice('docs/'.length).normalize('NFC');
+for await (const [source, name] of sources()) {
+  const path = name.normalize('NFC');
   const parts = path.split('/');
   const file = parts.pop();
   const ext = extname(file);
   await mkdir(dirname(join(OUT, 'docs', path)), { recursive: true });
   await cp(source, join(OUT, 'docs', path));
+  const title = file.slice(0, file.length - ext.length).replace(/[_\s]+/g, ' ').trim();
+  const [, label, version] = title.match(/^(.+?) ?\bve+r\.? ?(\d[\d.]*)$/i) ?? [null, title];
   docs.push({
-    title: file.slice(0, file.length - ext.length).replace(/[_\s]+/g, ' ').trim(),
+    title: label,
+    version: version && `ver.${version}`,
     dir: parts.join(' / '),
     ext: ext.slice(1).toLowerCase(),
     path,
@@ -35,10 +45,9 @@ for await (const source of walk('docs')) {
 }
 docs.sort((a, b) => compareTitles(a.title, b.title) || compareTitles(a.path, b.path));
 
-const repo = process.env.GITHUB_REPOSITORY;
-const branch = process.env.GITHUB_REF_NAME ?? 'main';
+const { VERCEL_GIT_REPO_OWNER: owner, VERCEL_GIT_REPO_SLUG: repo } = process.env;
 await writeFile(join(OUT, 'index.json'), JSON.stringify({
-  upload: repo ? `https://github.com/${repo}/upload/${branch}/docs` : null,
+  upload: repo ? `https://github.com/${owner}/${repo}/upload/main/docs` : null,
   docs,
 }));
 

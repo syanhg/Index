@@ -34,6 +34,7 @@ function highlight(title, marks) {
 function row(doc, marks = []) {
   const isPdf = doc.ext === 'pdf';
   const title = el('span', { className: 'title' }, ...highlight(doc.title, marks));
+  if (doc.version) title.append(el('span', { className: 'version', textContent: doc.version }));
   if (!isPdf && doc.ext) title.append(el('span', { className: 'ext', textContent: doc.ext }));
   const link = el('a', { className: 'row', href: isPdf ? `#/${encodePath(doc.path)}` : fileUrl(doc) },
     title, el('span', { className: 'meta', textContent: doc.dir }));

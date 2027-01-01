@@ -65,6 +65,7 @@ main > ul { padding: 14px 0; }
 .row .meta { color: var(--sub); font-size: 14px; max-width: 40%; text-align: right; overflow-wrap: anywhere; }
 .row .meta:empty { display: none; }
 .row .ext { font-size: 12px; line-height: 1; font-weight: 600; text-transform: uppercase; margin-left: 8px; color: var(--sub); }
+.row .version { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--sub); }
 .row:hover, .row.active { background: var(--hover); }
 .row[aria-current] .title { color: var(--stamp); }
 mark { background: none; color: var(--stamp); font-weight: 700; }
