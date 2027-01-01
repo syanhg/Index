@@ -1,11 +1,12 @@
-import { search } from './hangul.js';
-import { downloadUrl, escapeHtml, fileUrl, isImage, listHtml, railHtml, rowHtml, viewable } from './list.js';
+import { fromQwerty, search } from './hangul.js';
+import { downloadUrl, escapeHtml, fileUrl, isImage, listHtml, pagesHtml, railHtml, rowHtml, viewable } from './list.js';
+import { searchPages, wordsOn } from './pages.js';
 
 const $ = (id) => document.getElementById(id);
 const list = $('list'), bar = $('bar'), input = $('q'), rail = $('rail'), results = $('results');
 const SITE = document.title;
 
-let docs = JSON.parse($('data').textContent);
+let { docs, pages: pagesFile } = JSON.parse($('data').textContent);
 let rows = [];      // in display order
 let active = -1;    // row picked with the keyboard
 let current = null; // the open document
@@ -20,18 +21,46 @@ function collectRows() {
 }
 
 function markCurrent() {
-  for (const row of rows) row.toggleAttribute('aria-current', docOf(row) === current);
+  for (const row of rows) {
+    const same = row.classList.contains('page') ? row.getAttribute('href') === location.hash : docOf(row) === current;
+    row.toggleAttribute('aria-current', same);
+  }
 }
 
+// The text of all pages (about 0.5 MB) is fetched quietly after the list is on screen.
+let pages = null;
+let loading = null;
+const loadPages = () => (loading ??= fetch(pagesFile)
+  .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then((list) => { pages = list; if (input.value.trim()) render(); })
+  .catch((error) => { console.error(error); loading = null; }));
+
+let inside = []; // documents with matching pages
+let searched = '';
+
 function renderSearch(query) {
-  const found = search(docs, query);
-  $('status').textContent = found.corrected
-    ? `‘${found.query}’ 검색 결과 ${found.hits.length}개`
-    : `${found.hits.length}개 찾음`;
+  let found = search(docs, query);
+  inside = pages ? searchPages(pages, query) : [];
+  if (found.corrected && inside.length) found = { hits: [], query }; // a real English word, not a forgotten 한/영 key
+  else if (!found.hits.length && !inside.length && pages && /[a-z]/i.test(query)) {
+    const korean = fromQwerty(query);
+    inside = searchPages(pages, korean);
+    if (inside.length) found = { hits: [], query: korean, corrected: true };
+  } else if (found.corrected && pages) inside = searchPages(pages, found.query);
+  searched = found.query;
+  const total = inside.reduce((n, d) => n + d.hits.length, 0);
+  const parts = [];
+  if (found.hits.length) parts.push(`제목 ${found.hits.length}개`);
+  if (total) parts.push(`본문 ${total}쪽`);
+  if (!pages) parts.push('본문 찾는 중…');
+  $('status').textContent = `${found.corrected ? `‘${found.query}’ 검색: ` : ''}${parts.join(' · ') || '결과 없음'}`;
+  if (!pages) loadPages();
   const position = new Map(docs.map((doc, i) => [doc, i]));
-  results.innerHTML = found.hits.length
-    ? `<ul class="hits">${found.hits.map((h) => rowHtml(h.doc, position.get(h.doc), h.marks)).join('')}</ul>`
-    : `<div class="empty"><strong>‘${escapeHtml(query)}’ 문서가 없습니다</strong>제목 일부나 초성, 폴더 이름으로 찾아보세요.</div>`;
+  const titles = found.hits.map((h) => rowHtml(h.doc, position.get(h.doc), h.marks)).join('');
+  const label = (text) => (titles && inside.length ? `<h2 class="kind">${text}</h2>` : '');
+  results.innerHTML = titles || inside.length
+    ? `${titles ? `${label('제목')}<ul class="hits">${titles}</ul>` : ''}${label('본문')}${inside.map((d) => pagesHtml(docs[d.index], d, searched)).join('')}`
+    : pages ? `<div class="empty"><strong>‘${escapeHtml(query)}’ 결과가 없습니다</strong>다른 낱말이나 초성으로 찾아보세요.</div>` : '';
 }
 
 function render() {
@@ -47,10 +76,14 @@ function render() {
   spy();
 }
 
-function setActive(i) {
+function point(i) {
   rows[active]?.classList.remove('active');
   active = i;
   rows[active]?.classList.add('active');
+}
+
+function setActive(i) {
+  point(i);
   clearTimeout(warmUp);
   if (i >= 0) warmUp = setTimeout(prepare, 250, rows[i]);
 }
@@ -62,6 +95,18 @@ function showAll() {
 }
 
 $('show-all').addEventListener('click', showAll);
+
+results.addEventListener('click', (e) => {
+  if (!e.target.matches('.more')) return;
+  const section = e.target.closest('.inside');
+  const index = Number(section.dataset.i);
+  const shown = section.querySelectorAll('.row').length;
+  section.outerHTML = pagesHtml(docs[index], inside.find((d) => d.index === index), searched, true);
+  const picked = rows[active];
+  collectRows();
+  active = rows.findIndex((row) => row.getAttribute('href') === picked?.getAttribute('href'));
+  results.querySelectorAll(`.inside[data-i="${index}"] .row`)[shown]?.focus({ preventScroll: true });
+});
 
 // ── ㄱㄴㄷ shortcuts ──────────────────────────────────────
 
@@ -131,10 +176,27 @@ results.addEventListener('pointerdown', (e) => {
 
 async function route() {
   let path = '';
-  try { path = decodeURIComponent(location.hash.replace(/^#\/?/, '')).normalize('NFC'); } catch { /* malformed link */ }
+  const [file, options] = location.hash.replace(/^#\/?/, '').split('?');
+  try { path = decodeURIComponent(file).normalize('NFC'); } catch { /* malformed link */ }
+  const target = new URLSearchParams(options);
+  const page = Number(target.get('p')) || 0;
+  const query = target.get('q') ?? '';
   const doc = docs.find((d) => d.path === path && viewable(d)) ?? null;
   if (path && !doc) history.replaceState(null, '', location.pathname + location.search);
-  if (doc === current) return;
+  const place = async () => {
+    if (!page) return null;
+    if (query && !pages) await loadPages();
+    return { page, query, words: query && pages ? wordsOn(pages[docs.indexOf(doc)]?.[page - 1] ?? '', query) : [] };
+  };
+  if (doc === current) {
+    markCurrent();
+    if (doc) point(rows.findIndex((row) => row.hasAttribute('aria-current')));
+    if (doc && page) {
+      const [{ goTo }, spot] = await Promise.all([loadViewer(), place()]);
+      if (current === doc) goTo(spot);
+    }
+    return;
+  }
 
   const previous = current;
   current = doc;
@@ -142,7 +204,8 @@ async function route() {
   document.title = doc ? `${doc.title} · ${SITE}` : SITE;
   $('viewer').hidden = !doc;
   markCurrent();
-  const shown = rows.find((row) => docOf(row) === (doc ?? previous));
+  const shown = rows.find((row) => row.hasAttribute('aria-current')) ?? rows.find((row) => docOf(row) === (doc ?? previous));
+  if (doc && shown) point(rows.indexOf(shown));
   shown?.scrollIntoView({ block: 'nearest' });
 
   if (doc) {
@@ -150,8 +213,8 @@ async function route() {
     $('open-raw').href = $('download').href = downloadUrl(doc);
     $('download').download = doc.path.split('/').pop();
     $('scroller').focus({ preventScroll: true });
-    const { open } = await loadViewer();
-    if (current === doc) open(address(doc), { image: isImage(doc) });
+    const [{ open }, spot] = await Promise.all([loadViewer(), place()]);
+    if (current === doc) open(address(doc), { image: isImage(doc), spot });
   } else {
     (await loadViewer()).close();
     if (!current) shown?.focus({ preventScroll: true });
@@ -168,15 +231,28 @@ addEventListener('hashchange', route);
 
 // ── Keyboard ──────────────────────────────────────────────
 
-input.addEventListener('input', render);
+// Searching every page takes a moment on slow phones, so wait for a short pause in typing.
+let waiting = 0;
+input.addEventListener('input', () => {
+  clearTimeout(waiting);
+  waiting = setTimeout(settle, pages && input.value.trim() ? 80 : 0);
+});
+function settle() {
+  if (!waiting) return;
+  clearTimeout(waiting);
+  waiting = 0;
+  render();
+}
 
 function openActive() {
+  settle();
   rows[active]?.click();
 }
 
 input.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
+    settle();
     if (e.isComposing || !rows.length) return; // while composing Korean the same key arrives twice
     const next = active + (e.key === 'ArrowDown' ? 1 : -1);
     setActive(Math.max(0, Math.min(rows.length - 1, next)));
@@ -213,13 +289,18 @@ whenIdle(async () => {
 
   // The page itself may be a few minutes old; pick up documents added since.
   const latest = await fetch('index.json', { cache: 'no-cache' }).then((r) => r.ok && r.text()).catch(() => null);
-  if (!latest || latest === $('data').textContent) return;
+  if (!latest || latest === $('data').textContent) {
+    if (!navigator.connection?.saveData) loadPages();
+    return;
+  }
   const open = current?.path;
-  docs = JSON.parse(latest);
+  ({ docs, pages: pagesFile } = JSON.parse(latest));
+  pages = loading = null;
   current = docs.find((doc) => doc.path === open) ?? null;
   $('count').textContent = `문서 ${docs.length}개`;
   rail.innerHTML = railHtml(docs);
   const top = list.scrollTop;
   render();
   list.scrollTop = top;
+  loadPages();
 });

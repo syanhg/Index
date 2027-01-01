@@ -1,6 +1,6 @@
 // Document viewer built on PDF.js.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.min.mjs';
-import { EventBus, PDFFindController, PDFLinkService, PDFViewer, LinkTarget } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs';
+import { EventBus, FindState, PDFFindController, PDFLinkService, PDFViewer, LinkTarget } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs';
 
 const base = new URL('vendor/pdfjs/', document.baseURI).href;
 const $ = (id) => document.getElementById(id);
@@ -20,6 +20,21 @@ const phone = matchMedia('(max-width: 640px)');
 const bus = new EventBus();
 const links = new PDFLinkService({ eventBus: bus, externalLinkTarget: LinkTarget.BLANK, externalLinkRel: 'noopener noreferrer' });
 const finder = new PDFFindController({ eventBus: bus, linkService: links });
+
+// Show a match with its whole page when that fits (most documents are slides).
+const scrollToMatch = finder.scrollMatchIntoView;
+finder.scrollMatchIntoView = (match) => scrollToMatch.call(finder, {
+  ...match, element: match.element && { scrollIntoView: () => reveal(match.element) },
+});
+function reveal(element) {
+  const box = scroller.getBoundingClientRect();
+  const page = element.closest('.page').getBoundingClientRect();
+  const word = element.getBoundingClientRect();
+  const spare = box.height - page.height;
+  scroller.scrollTop += spare >= 0 ? page.top - box.top - Math.min(20, spare / 2) : word.top - box.top - box.height / 3;
+  if (word.left < box.left || word.right > box.right) scroller.scrollLeft += word.left - box.left - box.width / 2;
+}
+
 const view = new PDFViewer({
   container: scroller,
   eventBus: bus,
@@ -121,6 +136,7 @@ function openImage(url) {
 export async function open(url, options = {}) {
   close();
   if (options.image) return openImage(url);
+  spot = options.spot ?? null;
   const doc = shown = load(url);
   showProgress(doc);
   progress.hidden = false;
@@ -131,7 +147,6 @@ export async function open(url, options = {}) {
     view.setDocument(pdf);
     view.pagesPromise.then(() => { if (shown === doc) doc.complete = true; });
     links.setDocument(pdf);
-    finder.setDocument(pdf);
     $('pages').textContent = `/ ${pdf.numPages}`;
     pageInput.value = 1;
   } catch (error) {
@@ -145,7 +160,36 @@ export async function open(url, options = {}) {
 
 // ── Pages and zoom ──────────────────────────────────────
 
-bus.on('pagesinit', () => { fit(); scroller.scrollTop = 0; });
+let spot = null; // where to go once the document is ready
+
+bus.on('pagesinit', () => {
+  fit();
+  scroller.scrollTop = 0;
+  if (spot) goTo(spot);
+});
+
+/** Goes to a page and highlights the words that were searched for. */
+export function goTo({ page, query, words }) {
+  spot = null;
+  if (!view.pdfDocument) return;
+  const number = Math.max(1, Math.min(view.pagesCount, page));
+  view.currentPageNumber = number;
+  pageInput.value = number;
+  if (!words.length) return closeFind();
+  findBar.hidden = false;
+  findInput.value = query;
+  expected = number;
+  find('', false, words);
+}
+
+// The search may begin on a later page if this one spells the word in an unusual way: stay here.
+let expected = 0;
+bus.on('updatefindcontrolstate', ({ state }) => {
+  if (!expected || state === FindState.PENDING) return;
+  const number = expected;
+  expected = 0;
+  if (finder.selected?.pageIdx !== number - 1) view.currentPageNumber = number;
+});
 bus.on('pagechanging', ({ pageNumber }) => { if (document.activeElement !== pageInput) pageInput.value = pageNumber; });
 bus.on('scalechanging', ({ scale }) => { $('zoom-fit').textContent = `${Math.round(scale * 100)}%`; });
 
@@ -181,8 +225,9 @@ new pdfjs.TouchManager({
 
 // ── Find in document ────────────────────────────────────
 
-const find = (type, findPrevious = false) => bus.dispatch('find', {
-  source: window, type, query: findInput.value, caseSensitive: false, entireWord: false, highlightAll: true, findPrevious,
+let searching = ''; // what the arrows step through
+const find = (type, findPrevious = false, words = null) => bus.dispatch('find', {
+  source: window, type, query: searching = words ?? (type === 'again' ? searching : findInput.value), caseSensitive: false, entireWord: false, highlightAll: true, findPrevious,
 });
 
 function openFind() {
@@ -211,6 +256,10 @@ $('find-prev').addEventListener('click', () => find('again', true));
 findInput.addEventListener('input', () => find(''));
 findBar.addEventListener('submit', (e) => { e.preventDefault(); find('again'); });
 
+// ← → turn pages, unless typing or zoomed in far enough to scroll sideways.
+const flipping = (e) => !e.target.matches?.('input') && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
+  && scroller.scrollWidth <= scroller.clientWidth + 1;
+
 addEventListener('keydown', (e) => {
   if (!shown) return;
   const command = e.ctrlKey || e.metaKey;
@@ -218,6 +267,8 @@ addEventListener('keydown', (e) => {
   else if (command && (e.key === '=' || e.key === '+')) view.increaseScale();
   else if (command && e.key === '-') view.decreaseScale();
   else if (command && e.key === '0') fit();
+  else if (e.key === 'ArrowRight' && flipping(e)) view.nextPage();
+  else if (e.key === 'ArrowLeft' && flipping(e)) view.previousPage();
   else if (e.key === 'Escape' && !findBar.hidden && !e.isComposing) closeFind();
   else return;
   e.preventDefault();

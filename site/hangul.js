@@ -70,7 +70,7 @@ function tokenPattern(token) {
   }).join('[\\s\\p{P}]*'); // ignore spaces and punctuation in the title
 }
 
-const compile = (query) => query
+export const compile = (query) => query
   .normalize('NFC')
   .replace(/[ㄳㄵㄶㄺㄻㄼㄽㄾㄿㅀㅄ]/g, (c) => CLUSTERS[c])
   .split(/\s+/).filter(Boolean)

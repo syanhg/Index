@@ -24,6 +24,21 @@ function highlight(title, marks) {
   return html + escapeHtml(title.slice(at));
 }
 
+const pageHref = (doc, page, query) => `#/${encodePath(doc.path)}?p=${page}&q=${encodeURIComponent(query)}`;
+
+const FIRST = 3; // pages listed per document before "more"
+
+/** Pages of one document that contain the search words. */
+export function pagesHtml(doc, { index, hits, pages }, query, all = false) {
+  const open = (page) => (isImage(doc) ? `#/${encodePath(doc.path)}` : pageHref(doc, page, query));
+  const items = hits.slice(0, all || hits.length === FIRST + 1 ? undefined : FIRST).map((hit) => {
+    const { page, text, marks } = hit();
+    return `<li><a class="row page" href="${escapeHtml(open(page))}" data-i="${index}"><b>${page}쪽</b><span>${highlight(text, marks)}</span></a></li>`;
+  });
+  const more = hits.length - items.length;
+  return `<section class="inside" data-i="${index}"><h3><a href="${escapeHtml(open(pages[0]))}">${escapeHtml(doc.title)}</a> <small>${hits.length}쪽</small></h3><ul>${items.join('')}</ul>${more ? `<button type="button" class="more">${more}쪽 더 보기</button>` : ''}</section>`;
+}
+
 /** `index` is the document's position in the full list. */
 export function rowHtml(doc, index, marks = []) {
   const href = viewable(doc) ? `#/${encodePath(doc.path)}` : fileUrl(doc);

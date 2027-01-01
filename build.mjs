@@ -9,6 +9,7 @@ import { build, transform } from 'esbuild';
 import subsetFont from 'subset-font';
 import { compareTitles, GROUPS } from './site/hangul.js';
 import { listHtml, railHtml } from './site/list.js';
+import { readPages } from './text.mjs';
 
 const OUT = '_site';
 const DOCUMENT = /\.(pdf|hwpx?|docx?|xlsx?|pptx?|jpe?g|png|webp|gif)$/i;
@@ -87,10 +88,13 @@ async function publish(entry) {
 const queue = [...entries];
 let reordered = 0;
 await Promise.all(Array.from({ length: availableParallelism() }, async () => {
-  for (let entry; (entry = queue.pop());) if (await publish(entry)) reordered += 1;
+  for (let entry; (entry = queue.pop());) {
+    if (await publish(entry)) reordered += 1;
+    entry.pages = await readPages(entry.source, entry.ext);
+  }
 }));
 
-const docs = entries.map(({ source, ...doc }) => doc);
+const docs = entries.map(({ source, pages, ...doc }) => doc);
 
 // ── Page ────────────────────────────────────────────────
 
@@ -116,7 +120,10 @@ const { metafile } = await build({
 const app = Object.entries(metafile.outputs).find(([, o]) => o.entryPoint === 'site/app.js')[0].slice(OUT.length + 1);
 
 const template = await readFile('site/index.html', 'utf8');
-const data = JSON.stringify(docs).replaceAll('<', '\\u003c');
+const pages = JSON.stringify(entries.map((entry) => entry.pages));
+const pagesFile = named('pages', 'json', pages);
+await writeFile(join(OUT, pagesFile), pages);
+const data = JSON.stringify({ pages: pagesFile, docs }).replaceAll('<', '\\u003c');
 await writeFile(join(OUT, 'index.json'), data);
 
 // One small font with just the characters on the page. The full one loads later, for typing.
@@ -158,4 +165,4 @@ for (const [from, to] of [
 const viewerCss = await transform(await readFile(`${pdfjs}/legacy/web/pdf_viewer.css`, 'utf8'), { loader: 'css', minify: true });
 await writeFile(join(OUT, 'vendor/pdfjs/pdf_viewer.css'), viewerCss.code);
 
-console.log(`${docs.length} documents (${reordered} PDFs reordered for fast opening) → ${OUT}/`);
+console.log(`${docs.length} documents (${reordered} PDFs reordered for fast opening, ${entries.reduce((n, e) => n + e.pages.length, 0)} pages searchable) → ${OUT}/`);

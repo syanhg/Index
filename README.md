@@ -22,14 +22,16 @@ This repository and the site are public: anyone can open what you upload.
 
 ## Searching
 
+Search looks at titles and at the text of every page. Page results open at that page with the word highlighted.
+
 | Type | Finds |
 | --- | --- |
-| `계약` | titles and folders containing it, spaces ignored |
-| `ㄱㅇㅅ` | initial consonants: **계약서** |
+| `계약` | titles, folders and pages containing it, spaces ignored |
+| `ㄱㅇㅅ` | titles by initial consonants: **계약서** |
 | `계약 2024` | both words, in any order |
 | `rPdir` | **계약**, typed with the keyboard still in English |
 
-Keys: `/` search, `↑` `↓` `Enter` open, `Esc` back, `Ctrl+F` find inside the open document.
+Keys: `/` search, `↑` `↓` `Enter` open, `Esc` back, `←` `→` turn pages, `Ctrl+F` find inside the open document.
 
 ## Working on the site
 
@@ -38,3 +40,6 @@ npm ci
 npm test
 npm run build   # writes _site/
 ```
+
+The build also uses `qpdf` (fast opening), `pdftotext` (page search) and `tesseract` with Korean
+(text inside pictures). Without them it still works, minus those features.
